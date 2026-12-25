@@ -195,7 +195,11 @@ pub fn duration(text: &str) -> Option<i64> {
             "s" | "sec" | "secs" | "sek" | "秒" => 1,
             _ => return None,
         };
-        total = total.checked_add(num.parse::<i64>().ok()?.checked_mul(k)?)?;
+        let secs = (num.replace(',', ".").parse::<f64>().ok()? * k as f64).round();
+        if !(0.0..=DAY_MAX as f64).contains(&secs) {
+            return None;
+        }
+        total = total.checked_add(secs as i64)?;
         num.clear();
         unit.clear();
         Some(())
@@ -205,6 +209,9 @@ pub fn duration(text: &str) -> Option<i64> {
             if !unit.is_empty() {
                 flush(&mut num, &mut unit)?;
             }
+            num.push(c);
+        } else if matches!(c, '.' | ',') && !num.is_empty() && unit.is_empty() {
+            // "1.5h", or "2,5 min" the way it is written in Polish.
             num.push(c);
         } else if c.is_alphabetic() {
             unit.push(c);
@@ -247,11 +254,27 @@ mod tests {
         for (s, days) in [("土曜に電話", 2), ("日曜に電話", 3), ("月曜に電話", 4)] {
             assert_eq!(p(s), Some(("電話".into(), t.add(days), None)), "{s}");
         }
-        assert_eq!(["10分", "1時間30分", "90秒"].map(duration), [Some(600), Some(5400), Some(90)]);
+        assert_eq!(["10分", "1時間30分", "90秒", "1.5時間"].map(duration), [Some(600), Some(5400), Some(90), Some(5400)]);
     }
     #[test]
     fn durations() {
-        for (s, v) in [("25", 1500), ("10m", 600), ("1h 30m", 5400), ("1h30", 0), ("90s", 90), ("1:30", 90), ("5 min", 300), ("0", 0), ("abc", 0), ("99999999999999999999h", 0)] {
+        for (s, v) in [
+            ("25", 1500),
+            ("10m", 600),
+            ("1h 30m", 5400),
+            ("1h30", 0),
+            ("90s", 90),
+            ("1:30", 90),
+            ("5 min", 300),
+            ("0", 0),
+            ("abc", 0),
+            ("99999999999999999999h", 0),
+            ("1.5h", 5400),
+            ("2,5 min", 150),
+            ("0.5 h 10m", 2400),
+            ("1..5h", 0),
+            ("1.5", 0),
+        ] {
             assert_eq!(duration(s).unwrap_or(0), v, "{s}");
         }
     }
