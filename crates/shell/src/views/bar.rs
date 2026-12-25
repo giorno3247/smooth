@@ -8,7 +8,7 @@ use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Ai, Count, Detail, DiskShows, Island};
 use smooth_core::date::{countdown, minutes, span, Date};
 use smooth_core::feeds::Sky;
-use smooth_core::i18n::{before, plural, short_date, tr};
+use smooth_core::i18n::{after, before, plural, short_date, tr};
 use smooth_core::{rect, Rect};
 
 pub const H: f32 = 40.0;
@@ -89,7 +89,7 @@ fn detail(st: &State, i: Island) -> String {
         Island::Cpu => percent(s.cpu),
         Island::Disk => s.disks.first().map_or(String::new(), |d| match st.cfg.bar.disk {
             DiskShows::Free => format!("{}: {} {}", d.letter, bytes(d.free), tr("free")),
-            DiskShows::Activity => format!("{}: {} {}", d.letter, percent(d.busy), tr("active")),
+            DiskShows::Activity => format!("{}: {}", d.letter, after(&percent(d.busy), tr("active"))),
         }),
         Island::Network => format!("{} {}, {} {}", tr("Download"), speed(s.down), tr("Upload"), speed(s.up)),
         Island::Ai => {

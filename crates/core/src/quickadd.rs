@@ -19,20 +19,22 @@ const DAYS: [&[&str]; 7] = [
     &["sunday", "日曜日", "日曜", "sun", "niedziela", "niedzielę", "niedziele", "nd"],
 ];
 
-/// Puts spaces around days and times that Japanese writes together: `明日の15時に歯医者` → `明日 15時 歯医者`.
-/// Only at the beginning, or it would find some inside of words.
-fn apart(text: &str) -> String {
-    const DAYS_JA: [&str; 19] =
-        ["明後日", "あさって", "明日", "あした", "今日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日", "土曜", "日曜", "月曜", "火曜", "水曜", "木曜", "金曜"];
-    // What a keyboard set to Japanese writes.
-    let mut rest: String = text
-        .chars()
+/// What a keyboard set to Japanese writes: `１５：００` → `15:00`.
+fn narrow(text: &str) -> String {
+    text.chars()
         .map(|c| match c {
             '\u{ff01}'..='\u{ff5e}' => char::from_u32(c as u32 - 0xfee0).unwrap_or(c),
             '\u{3000}' => ' ',
             c => c,
         })
-        .collect();
+        .collect()
+}
+/// Puts spaces around days and times that Japanese writes together: `明日の15時に歯医者` → `明日 15時 歯医者`.
+/// Only at the beginning, or it would find some inside of words.
+fn apart(text: &str) -> String {
+    const DAYS_JA: [&str; 19] =
+        ["明後日", "あさって", "明日", "あした", "今日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日", "土曜", "日曜", "月曜", "火曜", "水曜", "木曜", "金曜"];
+    let mut rest = narrow(text);
     let mut out = String::new();
     loop {
         rest = rest.trim_start().into();
@@ -175,7 +177,7 @@ fn drop_joiner(words: &mut Vec<&str>) {
 
 /// `25`, `10m`, `1h 30m`, `90s`, `1:30` → seconds.
 pub fn duration(text: &str) -> Option<i64> {
-    let t = text.trim().to_lowercase();
+    let t = narrow(text).trim().to_lowercase();
     if let Ok(m) = t.parse::<i64>() {
         return (1..=1440).contains(&m).then(|| m * 60);
     }
@@ -255,6 +257,7 @@ mod tests {
             assert_eq!(p(s), Some(("電話".into(), t.add(days), None)), "{s}");
         }
         assert_eq!(["10分", "1時間30分", "90秒", "1.5時間"].map(duration), [Some(600), Some(5400), Some(90), Some(5400)]);
+        assert_eq!(["1．5時間", "１．５時間", "２５", "１：３０"].map(duration), [Some(5400), Some(5400), Some(1500), Some(90)]);
     }
     #[test]
     fn durations() {
